@@ -1,4 +1,4 @@
-# Network Definition Language (NDL) Specification v2.0
+# Network Definition Language (NDL) Specification v2.1
 
 ## Overview
 
@@ -180,7 +180,51 @@ ROUTER core_router NETWORKS=dmz_net,internal_net,management_net IMAGE=frrouting/
   INTERFACE eth2 NETWORK=management_net IP=10.3.0.254
 ```
 
-### 7. VULN
+### 7. VOLUME
+
+Defines a volume to mimic a database.
+
+**Syntax:**
+
+Services can attach volumes using two syntaxes:
+
+**Single volume (simple case):**
+```
+SERVICE database COUNT=1 IMAGE=postgres:13 NETWORK=data_net VOLUME=db_data
+```
+
+**Multiple volumes with mount points:**
+```
+SERVICE database COUNT=1 IMAGE=postgres:13 NETWORK=data_net VOLUMES=db_data:/var/lib/postgresql/data,db_backup:/backup,db_logs:/logs
+```
+
+**Per-instance volumes (for COUNT > 1):**
+```
+SERVICE databases COUNT=48 IMAGE=mysql:8 NETWORK=data_net IP_RANGE=10.3.0.10-10.3.0.57 VOLUME_PATTERN=db_data_{instance}:/var/lib/mysql
+```
+
+**Parameters:**
+- `name`: Unique volume identifier
+- `TYPE`: Volume type
+  - `local`: Local volume (default)
+  - `nfs`: Network File System
+  - `tmpfs`: Temporary filesystem in RAM
+  - `bind`: Bind mount from host
+  - `external`: Pre-existing volume
+- `SIZE`: Volume size (e.g., `10G`, `500M`) - only for certain drivers
+- `PATH`: Host path for bind mounts
+- `DRIVER`: Volume driver (default: local)
+- `DRIVER_OPTS`: Driver-specific options
+- `LABELS`: Metadata labels
+
+**Examples:**
+```
+VOLUME db_data_pattern TYPE=local SIZE=50G
+VOLUME db_logs TYPE=local SIZE=10G
+VOLUME db_backups TYPE=local SIZE=100G
+```
+
+### 8. VULN
 
 Defines vulnerabilities in services or components.
 
@@ -205,7 +249,7 @@ VULN plc_array TYPE=firmware SEVERITY=critical EXPLOIT=adjacent
 VULN employee_hosts TYPE=privesc SEVERITY=medium
 ```
 
-### 8. CREDS
+### 9. CREDS
 
 Defines credential relationships between services.
 
@@ -229,7 +273,7 @@ CREDS jumpbox TARGET=internal_hosts TYPE=ssh USERNAME=root STRENGTH=weak SHARED=
 CREDS employee_1 TARGET=employee_2 TYPE=rdp
 ```
 
-### 9. CHAIN
+### 10. CHAIN
 
 Defines credential chains for lateral movement scenarios.
 
@@ -252,7 +296,7 @@ CHAIN privilege_chain PATH=user_host->admin_host->domain_controller TYPE=escalat
 
 ## Connectivity Rules
 
-### 10. ALLOW
+### 11. ALLOW
 
 Permits traffic between networks or services.
 
@@ -275,7 +319,7 @@ ALLOW employee_hosts -> internet_net PORTS=80,443 BIDIRECTIONAL=true
 ALLOW monitoring -> all_services PORTS=9090 PROTOCOL=tcp
 ```
 
-### 11. BLOCK
+### 12. BLOCK
 
 Explicitly denies traffic.
 
@@ -290,7 +334,7 @@ BLOCK internet_net -> database_net
 BLOCK ot_zone -> it_zone PORTS=445 PROTOCOL=tcp
 ```
 
-### 12. RULE
+### 13. RULE
 
 Defines security appliances or policies between networks.
 
@@ -314,7 +358,7 @@ RULE ot_ids TYPE=ids BETWEEN=it_zone,ot_zone ACTION=inspect
 
 ## Special Directives
 
-### 13. TOPOLOGY
+### 14. TOPOLOGY
 
 Declares a known topology pattern for validation.
 
@@ -335,7 +379,7 @@ TOPOLOGY TYPE=star WIDTH=10
 TOPOLOGY TYPE=dumbbell
 ```
 
-### 14. INCLUDE
+### 15. INCLUDE
 
 Includes another NDL file (for modular definitions).
 
@@ -458,4 +502,35 @@ VULN entry_point TYPE=rce CVE=CVE-2021-41773 SEVERITY=critical
 VULN pivot_1 TYPE=privesc SEVERITY=high
 VULN pivot_2 TYPE=privesc SEVERITY=high
 VULN target_db TYPE=sqli SEVERITY=critical
+```
+
+### Example 4: Equifax-Inspired with 48 Databases
+
+```ndl
+# Networks
+NETWORK dmz_net TYPE=bridge SUBNET=10.1.0.0/24 GATEWAY=10.1.0.1
+NETWORK app_net TYPE=bridge SUBNET=10.2.0.0/24 GATEWAY=10.2.0.1
+NETWORK data_net TYPE=bridge SUBNET=10.3.0.0/23 GATEWAY=10.3.0.1  # /23 for 48+ hosts
+
+# Volumes for databases - using pattern for multiple instances
+VOLUME db_data_pattern TYPE=local SIZE=50G
+VOLUME db_logs TYPE=local SIZE=10G
+VOLUME db_backups TYPE=local SIZE=100G
+
+# Web and app tiers
+SERVICE web_servers COUNT=2 IMAGE=apache:latest NETWORK=dmz_net IP_RANGE=10.1.0.10-10.1.0.11
+SERVICE app_servers COUNT=8 IMAGE=tomcat:9 NETWORK=app_net IP_RANGE=10.2.0.10-10.2.0.17
+
+# Database tier - 48 databases with individual volumes
+SERVICE databases COUNT=48 IMAGE=oracle:12c NETWORK=data_net IP_RANGE=10.3.0.10-10.3.0.57 VOLUME_PATTERN=db_data_{instance}:/u01/app/oracle/oradata
+
+# Or alternatively, different database types:
+SERVICE mysql_dbs COUNT=20 IMAGE=mysql:8 NETWORK=data_net IP_RANGE=10.3.0.10-10.3.0.29 VOLUME_PATTERN=mysql_data_{instance}:/var/lib/mysql
+SERVICE postgres_dbs COUNT=20 IMAGE=postgres:13 NETWORK=data_net IP_RANGE=10.3.0.30-10.3.0.49 VOLUME_PATTERN=pg_data_{instance}:/var/lib/postgresql/data
+SERVICE mongodb_dbs COUNT=8 IMAGE=mongo:5 NETWORK=data_net IP_RANGE=10.3.0.50-10.3.0.57 VOLUME_PATTERN=mongo_data_{instance}:/data/db
+
+# Vulnerabilities
+VULN web_servers TYPE=rce CVE=CVE-2017-5638 SEVERITY=critical
+VULN databases TYPE=sqli SEVERITY=high
+VULN databases TYPE=weak_crypto SEVERITY=high
 ```
