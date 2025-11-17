@@ -86,7 +86,7 @@ SERVICE <name> COUNT=<n> IMAGE=<docker_image> NETWORK=<network_name> [IP=<ip>] [
 - `IP`: Static IP for single instance (COUNT=1)
 - `IP_RANGE`: IP range for multiple instances (required if COUNT>1 with static IPs)
 - `PORTS`: Exposed ports (comma-separated)
-- `ENV`: Environment variables as key:value pairs
+- `ENV`: Environment variables as key=value pairs
 - `VOLUME`: Single volume attachment (mounts to default location)
 - `VOLUMES`: Multiple volume attachments with mount points (format: `volume_name=/mount/path`)
 - `VOLUME_PATTERN`: Template for per-instance volumes when COUNT>1 (format: `name_{instance}=/mount/path`)
